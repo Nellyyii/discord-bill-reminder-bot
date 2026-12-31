@@ -349,7 +349,7 @@ def record_payment(sheet, paid_on, query, amount):
         if cached:
             choices += [(day, column, cached) for day, column in cached[3] if day <= paid_on]
     if not choices:
-        return False, f"couldn't find a payday on or before {paid_on:%b %-d} for \"{query}\""
+        return False, f"couldn't find a payday on or before {paid_on:%b} {paid_on.day} for \"{query}\""
     payday, column, (tab, values, formulas, _) = max(choices, key=lambda c: c[0])
 
     rows = bill_rows(values)
@@ -396,7 +396,7 @@ def record_payment(sheet, paid_on, query, amount):
         already_there = parse_money(values[row_number - 1][column - 1]) or 0
         values[row_number - 1][column - 1] = str(already_there + amount)
     note = " (added to the payment already there)" if existing not in (None, "") else ""
-    return True, f"{name} ${amount:,.2f} on the {payday:%b %-d} paycheck{note}"
+    return True, f"{name} ${amount:,.2f} on the {payday:%b} {payday.day} paycheck{note}"
 
 
 async def process_paid_messages(channel):

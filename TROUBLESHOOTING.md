@@ -2,15 +2,22 @@
 
 Start with the problem that matches what you see. To check a run, open your repository's **Actions** tab, choose **Daily bill reminder**, and click the latest run.
 
-## I see `CERTIFICATE_VERIFY_FAILED` on my Mac
+## I see `CERTIFICATE_VERIFY_FAILED`
 
-Python from python.org doesn't set up its security certificates by itself on a Mac, so it can't connect to Discord. Run this in the terminal, with your own Python version in place of `3.13`:
+Python couldn't confirm that its connection to Discord is secure. This happens when you run the bot on your own computer. Don't turn off certificate checks to get past it, because they protect your bot's token.
+
+**On a Mac:** Python from python.org doesn't set up its security certificates by itself. Run this in the terminal, with your own Python version in place of `3.13`:
 
 ```
 "/Applications/Python 3.13/Install Certificates.command"
 ```
 
 Then run the bot again.
+
+**On a Windows PC:** Python uses the certificates built into Windows.
+
+- Install any Windows updates, then open discord.com in Microsoft Edge and run the bot again.
+- On a work or school computer, security software may be the cause. Try another computer or network, or ask your IT team.
 
 ## Python can't find `discord` or `gspread`
 
@@ -19,6 +26,12 @@ The packages aren't installed, or the install didn't finish. Run this from the p
 ```
 python3 -m pip install -r requirements.txt
 ```
+
+On a Windows PC, use `py` in place of `python3`.
+
+## I see a time zone error on a Windows PC
+
+If the error mentions `ZoneInfoNotFoundError` or `tzdata`, Windows is missing the time zone list Python needs. Run `py -m pip install -r requirements.txt` again, which installs it.
 
 ## I changed the code, but the bot still does the old thing
 

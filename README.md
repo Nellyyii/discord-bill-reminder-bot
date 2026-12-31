@@ -108,10 +108,21 @@ Some work and school Google accounts block service account keys. If yours does, 
 
 To preview messages without sending anything or changing the spreadsheet, run it on your computer with those same four values set as environment variables:
 
+On a Mac or Linux:
+
 ```
-pip install -r requirements.txt
-DRY_RUN=1 python bot.py
+python3 -m pip install -r requirements.txt
+DRY_RUN=1 python3 bot.py
 ```
+
+On a Windows PC, in PowerShell:
+
+```
+py -m pip install -r requirements.txt
+$env:DRY_RUN="1"; py bot.py
+```
+
+In PowerShell, preview mode stays on until you close that window.
 
 Never commit your token or key file.
 
