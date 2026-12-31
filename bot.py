@@ -162,7 +162,7 @@ def words(text):
 
 def parse_paid_line(line):
     """'paid phone 120.50' -> ('phone', 120.5). 'paid internet' -> ('internet', None). Otherwise None."""
-    match = re.match(r"\s*paid\s+(.+?)\s*(?:\$\s*)?([\d,]+(?:\.\d{1,2})?)?\s*$", line, re.IGNORECASE)
+    match = re.match(r"\s*paid\s+(.+?)\s*(?:\$\s*)?(\d[\d,]*(?:\.\d{1,2})?)?\s*$", line, re.IGNORECASE)
     if not match:
         return None
     amount = float(match.group(2).replace(",", "")) if match.group(2) else None
