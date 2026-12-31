@@ -69,11 +69,24 @@ If the error mentions `ZoneInfoNotFoundError` or `tzdata`, Windows is missing th
 
 The bot isn't always running. It reads your replies the next time GitHub starts it, which can take hours, and the first scheduled run can be slow to start. Wait for a ✅ or ❓ on your message before you send it again, or the payment may be recorded twice.
 
-If nothing appears by the next day, check that the schedule is on and that your message starts with "paid".
+If nothing appears by the next day:
+
+1. **Check where you sent it.** Reply in your direct messages with the bot, not in a server channel.
+2. **Check how it starts.** The line has to begin with "paid". The bot ignores messages like "I paid internet".
+3. **Check that the bot has run since you replied.** Open the **Actions** tab and look for a run that started after your message. If there isn't one, make sure the schedule is on.
+4. **Read that run's log.** Open the run, click **remind**, then **Run python bot.py**. "Nothing to send" means the bot didn't find a new "paid" reply. If you see an error instead, start with its last line.
+
+**Want faster replies?** GitHub Actions starts the bot on a schedule, and it can run late, so checking more often may not help. For instant replies, the bot would need to run all the time on an always-on computer or hosting service, and the code would need to change to listen for new messages. This project doesn't include that, but you're welcome to build it. Good places to start are "how to host a Discord bot" and `on_message` in the [discord.py guide](https://discordpy.readthedocs.io/).
 
 ## The bot reacted with ❓
 
-At least one part of your message wasn't recorded. Read the bot's reply, then send a new message for only the part that didn't work. The bot won't retry the old message, and repeating a bill that was already recorded can add it twice.
+At least one part of your message wasn't recorded. Read the bot's reply to see what went wrong, make the change, and send it as a new message:
+
+- **"doesn't match any bill":** check the bill's name in your spreadsheet.
+- **"could be" more than one bill:** type more of the name.
+- **"no amount":** add the amount, like `paid visa 120`.
+
+Don't edit your old message, because the bot won't read it again. Send only the part that didn't work, since repeating a bill that was already recorded can add it twice.
 
 ## The bot says it couldn't find a payday
 
