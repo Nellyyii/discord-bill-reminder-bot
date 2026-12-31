@@ -1,8 +1,12 @@
 # Discord Bill Reminder Bot
 
-A Python bot that reads a budget from Google Sheets and sends a Discord message the day before and the day each bill is due. Reply "paid" with the bill's name, and it records the payment in the spreadsheet.
+A Python bot that helps you pay your bills on time and keep track of what you've paid. It reads your budget from Google Sheets and sends you a Discord message the day before and the day each bill is due.
 
-I designed this for my own monthly bills and run it from a private repository. This public copy has my personal details removed and its schedule turned off.
+When you pay a bill, reply "paid" with its name, and the bot records it in your spreadsheet. You can also record several bills at once or enter a different amount. See [Replies you can send](#replies-you-can-send) for all the options.
+
+If you'd rather type payments into the spreadsheet yourself, that works too. The bot checks your paycheck columns before it reminds you.
+
+I designed this for my own monthly bills and use it myself. The schedule is turned off in this public copy, so nothing runs until you set it up.
 
 ## Example
 
@@ -122,6 +126,10 @@ These are near the top of `bot.py`:
 | `GRACE_DAYS` | How many days after a due date a payday still counts toward that bill |
 | `DAYS_TO_LOOK_BACK` | How many days of replies the bot reads |
 | `FIRST_PAYCHECK_COLUMN` | Where your paydays start. Column F is 6. |
+
+## Feedback
+
+If you try this bot, I'd love to hear how it went. Questions, suggestions, and bug reports are all welcome: [open an issue](https://github.com/Nellyyii/discord-bill-reminder-bot/issues). Issues are public, so please leave out your real bills, tokens, and account details.
 
 ## Updates
 
