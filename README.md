@@ -26,6 +26,33 @@ These bills are made up.
 - Moves bills due on the 29th, 30th, or 31st to the last day of shorter months
 - Switches to the new year's budget tab for bills due January 1
 
+## Replies you can send
+
+| Reply | What the bot does |
+|---|---|
+| `paid internet` | Records the bill's usual amount from the spreadsheet |
+| `paid internet 60` | Records $60 |
+| `paid all` | Records every unpaid bill from the latest reminder |
+| `paid both` | Does the same when exactly two are unpaid. Otherwise, it asks which you mean. |
+| `paid` | Asks which bills you paid |
+
+You can shorten a bill's name, and you can put several replies in one message, each on its own line. The bot adds a ✅ to your message when everything was recorded, or a ❓ when something needs another look. After a ❓, send a new reply, because it won't try the same message again.
+
+## How it decides a bill is already paid
+
+The bot adds up what the spreadsheet shows for that bill since its last due date. If the total is at least the bill's `Amount`, it counts as paid. It works whether you typed the payment into the spreadsheet yourself or the bot recorded it.
+
+- **Partial payments:** you'll still get the reminder until the full amount is covered.
+- **No amount listed:** any payment counts.
+- **Paydays just after a due date:** a payday up to 5 days later still counts toward that bill, because a paycheck can arrive early.
+
+## Good to know
+
+- **Replies aren't instant.** The bot reads messages only when it runs, so an answer can take hours.
+- **Naming a bill always records it.** Sending `paid internet` twice adds two payments, so you can pay a bill in parts. `paid all` and `paid both` skip bills that are already paid.
+- **A number at the end is read as the amount.** `paid visa 1234` records $1,234, even if 1234 is part of the card's name.
+- **Old replies are ignored.** The bot looks back 14 days.
+
 ## Built with
 
 - Python
@@ -36,8 +63,6 @@ These bills are made up.
 ## How it was built
 
 This project is AI-assisted. I designed and directed it while learning Python, and used Claude Code to help build, review, and test it.
-
-One fix I worked through: on December 31, the bot looked up bills due January 1 in the old year's budget. I edited the code to load tomorrow's bills using tomorrow's year, tested it with pretend dates, and deployed the update.
 
 ## Run your own copy
 
@@ -51,9 +76,22 @@ One fix I worked through: on December 31, the bot looked up bills due January 1 
 
 Keep the `Monthly Bills`, `Due Day`, and `Amount` headings as they are, and don't leave blank rows between bills. The bot looks for those headings and stops at the first blank row.
 
-**2. Create the accounts.** You need a Discord bot that shares a server with you, and a Google service account. Share the spreadsheet with the service account's email address as an editor.
+**2. Create a Discord bot.**
 
-**3. Add four secrets** to your GitHub repository, under Settings > Secrets and variables > Actions:
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an app and give it a name.
+2. On the **Bot** page, click **Reset Token** and save the token somewhere private. Discord shows it only once.
+3. On the **Installation** page, under **Guild Install**, add the `bot` scope. Then open the **Install Link** and add the bot to a server you're in. It can only message you if you share a server.
+4. To find your own user ID, turn on **Developer Mode** in Discord's settings, then right-click your name and choose **Copy User ID**.
+
+**3. Create a Google service account.** This is a separate Google account for the bot, so it can open your spreadsheet without your password.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then enable the **Google Sheets API** and the **Google Drive API**.
+2. Create a service account. Open its **Keys** tab, choose **Add key > Create new key**, and pick **JSON**. The key file downloads once, so keep it somewhere safe.
+3. Open the key file and copy the `client_email` address. Share your spreadsheet with that address as an editor.
+
+Some work and school Google accounts block service account keys. If yours does, try a personal account. The [gspread guide](https://docs.gspread.org/en/latest/oauth2.html) covers these steps in more detail.
+
+**4. Add four secrets.** Use a private repository for your own copy, and add these under Settings > Secrets and variables > Actions:
 
 | Secret | What it is |
 |---|---|
@@ -62,7 +100,7 @@ Keep the `Monthly Bills`, `Due Day`, and `Amount` headings as they are, and don'
 | `DISCORD_USER_ID` | Your Discord user ID |
 | `SHEET_ID` | The long ID in your spreadsheet's web address |
 
-**4. Turn on the schedule** by uncommenting it in `.github/workflows/daily-reminder.yml`. GitHub can start scheduled runs hours late, so choose a time earlier than you need.
+**5. Turn on the schedule** by uncommenting it in `.github/workflows/daily-reminder.yml`. GitHub can start scheduled runs hours late, so choose a time earlier than you need.
 
 To preview messages without sending anything or changing the spreadsheet, run it on your computer with those same four values set as environment variables:
 
@@ -72,3 +110,25 @@ DRY_RUN=1 python bot.py
 ```
 
 Never commit your token or key file.
+
+## Settings you can change
+
+These are near the top of `bot.py`:
+
+| Setting | What it does |
+|---|---|
+| `MY_TIMEZONE` | Decides when "today" starts. Change this if you aren't in US Pacific time. |
+| `PAID_DEFAULTS` | The amount to record for certain bills when you don't give one, in place of the spreadsheet's `Amount` |
+| `GRACE_DAYS` | How many days after a due date a payday still counts toward that bill |
+| `DAYS_TO_LOOK_BACK` | How many days of replies the bot reads |
+| `FIRST_PAYCHECK_COLUMN` | Where your paydays start. Column F is 6. |
+
+## Updates
+
+**December 2026**
+
+- Bills you've already paid now show as "Already paid" instead of due
+- Added `paid all`, `paid both`, and plain `paid`
+- Added a budget template
+- Fixed a crash when a reply ended with a comma, like `paid phone,`
+- Fixed bills due January 1 being read from the old year's budget
