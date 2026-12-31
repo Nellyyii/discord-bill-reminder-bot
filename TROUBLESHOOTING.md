@@ -16,7 +16,7 @@ Then run the bot again.
 
 **On a Windows PC:** Python uses the certificates built into Windows.
 
-- Install any Windows updates, then open discord.com in Microsoft Edge and run the bot again.
+- Install any Windows updates, restart your PC, and run the bot again.
 - On a work or school computer, security software may be the cause. Try another computer or network, or ask your IT team.
 
 ## Python can't find `discord` or `gspread`
