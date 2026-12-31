@@ -78,7 +78,7 @@ This project is AI-assisted. I designed and directed it while learning Python, a
 4. Replace the example bills with your own. `Due Day` is just the day of the month, from 1 to 31.
 5. Replace the dates across row 1 with your own paydays. The template is based on biweekly paychecks (every two weeks), but any payday dates work. Keep them in row 1, starting in column F.
 
-Keep the `Monthly Bills`, `Due Day`, and `Amount` headings as they are, and don't leave blank rows between bills. The bot looks for those headings and stops at the first blank row.
+Keep the headings as they are, with the due days in the column right after `Monthly Bills`, and don't leave blank rows between bills. The bot uses the headings to find your list, and it stops at the first blank row.
 
 **2. Create a Discord bot.**
 
@@ -89,7 +89,7 @@ Keep the `Monthly Bills`, `Due Day`, and `Amount` headings as they are, and don'
 
 **3. Create a Google service account.** This is a separate Google account for the bot, so it can open your spreadsheet without your password.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then enable the **Google Sheets API** and the **Google Drive API**.
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then enable the **Google Sheets API**.
 2. Create a service account. Open its **Keys** tab, choose **Add key > Create new key**, and pick **JSON**. The key file downloads once, so keep it somewhere safe.
 3. Open the key file and copy the `client_email` address. Share your spreadsheet with that address as an editor.
 
@@ -114,6 +114,8 @@ DRY_RUN=1 python bot.py
 ```
 
 Never commit your token or key file.
+
+Something not working? See [Troubleshooting](TROUBLESHOOTING.md).
 
 ## Settings you can change
 
