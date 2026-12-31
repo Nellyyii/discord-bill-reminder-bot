@@ -38,7 +38,7 @@ These bills are made up.
 |---|---|
 | `paid internet` | Records the bill's usual amount from the spreadsheet |
 | `paid internet 60` | Records $60 |
-| `paid all` | Records every unpaid bill from the latest reminder |
+| `paid all` | Records the unpaid bills from the latest reminder. If you've already replied with part of a bill, send the rest by name, like `paid internet 40`. |
 | `paid both` | Does the same when exactly two are unpaid. Otherwise, it asks which you mean. |
 | `paid` | Asks which bills you paid |
 
@@ -78,7 +78,7 @@ This project is AI-assisted. I designed and directed it while learning Python, a
 2. Choose File > Import > Upload, and pick the file. Keep the option to convert text to numbers and dates turned on.
 3. Rename the tab at the bottom to `Budget` plus the year, such as `Budget 2027`.
 4. Replace the example bills with your own. `Due Day` is just the day of the month, from 1 to 31.
-5. Replace the dates across row 1 with your own paydays. The template is based on biweekly paychecks (every two weeks), but any payday dates work. Keep them in row 1, starting in column F.
+5. Replace the dates across row 1 with your own paydays, starting in column F. The bot works with weekly, biweekly (every two weeks), or twice-a-month paychecks. If you're paid once a month, reminders and "Already paid" messages can be wrong.
 
 Keep the headings as they are, with the due days in the column right after `Monthly Bills`, and don't leave blank rows between bills. The bot uses the headings to find your list, and it stops at the first blank row.
 
@@ -108,11 +108,20 @@ Some work and school Google accounts block service account keys. If yours does, 
 
 **5. Turn on the schedule** by uncommenting it in `.github/workflows/daily-reminder.yml`. GitHub can start scheduled runs hours late, so choose a time earlier than you need.
 
-To preview messages without sending anything or changing the spreadsheet, run it on your computer with those same four values set as environment variables:
+### Preview it on your computer
+
+Preview mode shows what the bot would do without sending anything or changing your spreadsheet.
+
+1. Download your copy of the project, and open a terminal in its folder. On a Windows PC, use PowerShell.
+2. In that folder, save your Discord token in a plain text file named `token.txt`.
+3. Move your Google key file into the same folder, and rename it `credentials.json`.
+4. Run the commands for your computer, using your own Discord user ID and spreadsheet ID.
 
 On a Mac or Linux:
 
 ```
+export DISCORD_USER_ID="your-user-id"
+export SHEET_ID="your-spreadsheet-id"
 python3 -m pip install -r requirements.txt
 DRY_RUN=1 python3 bot.py
 ```
@@ -120,11 +129,15 @@ DRY_RUN=1 python3 bot.py
 On a Windows PC, in PowerShell:
 
 ```
+$env:DISCORD_USER_ID="your-user-id"
+$env:SHEET_ID="your-spreadsheet-id"
 py -m pip install -r requirements.txt
 $env:DRY_RUN="1"; py bot.py
 ```
 
 In PowerShell, preview mode stays on until you close that window.
+
+Git ignores both files, so they won't be committed by accident. Don't upload them to GitHub yourself.
 
 Never commit your token or key file.
 
@@ -150,6 +163,9 @@ If you try this bot, I'd love to hear how it went. Questions, suggestions, and b
 
 **December 2026**
 
+- Renamed the bot to Paid That
+- Added a troubleshooting guide
+- Added Windows support
 - Bills you've already paid now show as "Already paid" instead of due
 - Added `paid all`, `paid both`, and plain `paid`
 - Added a budget template
