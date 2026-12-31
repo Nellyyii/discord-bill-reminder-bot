@@ -46,10 +46,12 @@ You can shorten a bill's name, and you can put several replies in one message, e
 
 ## How it decides a bill is already paid
 
-The bot adds up what the spreadsheet shows for that bill since its last due date. If the total is at least the bill's `Amount`, it counts as paid. It works whether you typed the payment into the spreadsheet yourself or the bot recorded it.
+The bot looks at the bill's payments in your spreadsheet, going back 3 months. It puts each payment toward the oldest unpaid month first. If the current month's total is at least the bill's `Amount`, it counts as paid. It works whether you typed the payment into the spreadsheet yourself or the bot recorded it.
 
 - **Partial payments:** you'll still get the reminder until the full amount is covered.
-- **No amount listed:** any payment counts.
+- **Late payments:** if you pay January's rent late, that payment counts for January, so you'll still be reminded about February. If you pay the same bill late more than 3 months in a row, the bot can still get it wrong.
+- **Missing payments:** if an earlier payment isn't in your spreadsheet, you may get extra reminders for up to 3 months. This can also happen when you add a new bill or its price goes up partway through the year. Check your spreadsheet before replying `paid all`, so you don't record a payment twice.
+- **No amount listed:** any payment counts, and one payment covers one month. If you split a bill, the second part can count toward the next month.
 - **Paydays just after a due date:** a payday up to 5 days later still counts toward that bill, because a paycheck can arrive early.
 
 ## Good to know
@@ -163,6 +165,9 @@ If you try this bot, I'd love to hear how it went. Questions, suggestions, and b
 
 **December 2026**
 
+- Fixed late payments making the next month's bill show as "Already paid"
+- Fixed `paid all` skipping a new bill after a recent late payment
+- Added tests that use made-up bills
 - Renamed the bot to Paid That
 - Added a troubleshooting guide
 - Added Windows support

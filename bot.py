@@ -30,6 +30,7 @@ PAID_DEFAULTS = {"Example Car Loan": 200}
 FIRST_PAYCHECK_COLUMN = 6  # column F
 DAYS_TO_LOOK_BACK = 14  # ignore "paid" messages older than this
 GRACE_DAYS = 5  # a payday this many days after a due date still counts for that bill
+MONTHS_TO_LOOK_BACK = 3  # how many earlier months to check for a late payment
 
 # ---------- Reading the sheet ----------
 
@@ -140,31 +141,55 @@ def get_reminded_due_date(paid_on, due_day):
     return due_date
 
 
-def get_amount_paid(bill_row, payday_columns, previous_due_date, due_date):
-    """Add up one bill's payments after its previous due date, up to this one."""
-    total_paid = 0
+def get_total_paid(sheet, bill_name, due_day, due_date, amount):
+    """Add up what was paid toward one due date. Payments cover the oldest unpaid month first."""
     grace = timedelta(days=GRACE_DAYS)
-    for payday, column_number in payday_columns:
-        if previous_due_date + grace < payday <= due_date + grace:
-            payment = parse_money(bill_row[column_number - 1])
-            if payment is not None:
-                total_paid += payment
-    return round(total_paid, 2)
 
-
-def get_total_paid(sheet, bill_name, due_day, due_date):
-    """Add up everything paid toward one due date, checking the budget tabs around it."""
-    previous_due_date = get_previous_due_date(due_date, due_day)
-    total_paid = 0
+    # Collect this bill's payments, and its amount in each year's tab
+    payments = []
+    amounts = {}
     for year in (due_date.year - 1, due_date.year, due_date.year + 1):
         budget_tab = read_tab(sheet, year)
         if budget_tab is None:
             continue
         _, values, _, payday_columns = budget_tab
-        for row_number, name, _, _ in bill_rows(values):
+        for row_number, name, _, amount_text in bill_rows(values):
             if name == bill_name:
-                total_paid += get_amount_paid(values[row_number - 1], payday_columns, previous_due_date, due_date)
-    return total_paid
+                amounts[year] = parse_money(amount_text or "")
+                for payday, column_number in payday_columns:
+                    payment = parse_money(values[row_number - 1][column_number - 1])
+                    if payment is not None and payday <= due_date + grace:
+                        payments.append((payday, payment))
+    payments.sort()
+
+    # List the due dates to fill, oldest first. Skip years that don't have this bill.
+    due_dates = [due_date]
+    for _ in range(MONTHS_TO_LOOK_BACK):
+        earlier_date = get_previous_due_date(due_dates[0], due_day)
+        if earlier_date.year not in amounts:
+            break
+        due_dates.insert(0, earlier_date)
+
+    # Put each payment toward the oldest month that still needs money
+    paid = {day: 0 for day in due_dates}
+    for payday, payment in payments:
+        for day in due_dates:
+            if payday <= get_previous_due_date(day, due_day) + grace:
+                break  # too early to be for this month
+            needed = amounts.get(day.year)
+            if needed is None:
+                needed = amount
+            if day == due_date:
+                used = payment  # the month we're asking about gets whatever is left
+            elif needed is None or needed == "check":
+                used = payment if paid[day] == 0 else 0  # no amount listed, so one payment covers it
+            else:
+                used = min(payment, needed - paid[day])
+            paid[day] = round(paid[day] + used, 2)
+            payment = round(payment - used, 2)
+            if payment <= 0:
+                break
+    return paid[due_date]
 
 
 # ---------- Reminders ----------
@@ -189,7 +214,7 @@ def is_paid(total_paid, amount):
 
 def get_bill_message(sheet, bill_name, due_day, amount, due_date, when):
     """One line of the reminder: either already paid, or due today or tomorrow."""
-    total_paid = get_total_paid(sheet, bill_name, due_day, due_date)
+    total_paid = get_total_paid(sheet, bill_name, due_day, due_date, amount)
     if is_paid(total_paid, amount):
         return f"Already paid: {bill_name} (${total_paid:,.2f})"
     return describe(bill_name, amount) + " is due " + when
@@ -273,9 +298,13 @@ def get_unpaid_bills(bot_messages):
     latest_reminder_bills = []
     recorded_bills = []
     for message_text in bot_messages:
+        reminder_bills = get_reminder_bills(message_text)
+        if reminder_bills:
+            # A bill that wasn't in the last reminder has a new due date, so forget its older payments
+            new_bills = [name for name in reminder_bills if name not in latest_reminder_bills]
+            recorded_bills = [name for name in recorded_bills if name not in new_bills]
+            latest_reminder_bills = reminder_bills
         recorded_bills += get_recorded_bills(message_text)
-        if get_reminder_bills(message_text):
-            latest_reminder_bills = get_reminder_bills(message_text)
 
     unpaid_bills = []
     for bill_name in latest_reminder_bills:
@@ -285,7 +314,7 @@ def get_unpaid_bills(bot_messages):
 
 
 def remove_paid_bills(sheet, bill_names, paid_on):
-    """Keep only the bills the sheet doesn't already show as paid."""
+    """Keep only the bills with nothing paid toward them in the sheet yet."""
     tomorrow = paid_on + timedelta(days=1)
     budget_tab = read_tab(sheet, tomorrow.year) or read_tab(sheet, tomorrow.year - 1)
     if budget_tab is None:
@@ -296,8 +325,7 @@ def remove_paid_bills(sheet, bill_names, paid_on):
         if name in bill_names:
             amount = parse_money(amount_text or "")
             due_date = get_reminded_due_date(paid_on, due_day)
-            total_paid = get_total_paid(sheet, name, due_day, due_date)
-            if is_paid(total_paid, amount):
+            if get_total_paid(sheet, name, due_day, due_date, amount) > 0:
                 paid_bills.append(name)
     return [name for name in bill_names if name not in paid_bills]
 

@@ -94,7 +94,19 @@ Row 1 needs a payday on or before the day you replied, starting in column F. In 
 
 ## A bill says "Already paid," but I haven't paid it
 
-Check that bill's row for a payment under a recent paycheck. If you paid last month's bill from a paycheck more than 5 days after it was due, the bot counts it toward this month.
+Make sure you have the latest `bot.py`. Older versions could count a late payment toward the next month.
+
+If you have the latest version, check that bill's row for a payment under a recent paycheck. The bot can still get it wrong if:
+
+- You've paid that bill late more than 3 months in a row.
+- The bill has no `Amount`, and you paid it in parts. Adding an amount fixes this.
+- You're paid once a month.
+
+## A bill says it's due, but I already paid it
+
+Check that bill's row for a missing payment in the last 3 months. The bot fills the oldest unpaid month first, so one missing payment can cause extra reminders. Adding it to the spreadsheet fixes this.
+
+This can also happen for up to 3 months after you add a new bill or raise its amount partway through the year. Until it stops, don't use `paid all` for that bill, or it may be recorded twice.
 
 ## Still stuck?
 
