@@ -1,0 +1,27 @@
+name: Daily bill reminder
+
+on:
+  # The schedule is turned off in this public copy. To use it, remove the "# " from the next 5 lines.
+  # schedule:
+  #   # 13:17 UTC = 5:17 AM Pacific in winter, 6:17 AM in summer: reminders + "paid" replies
+  #   - cron: "17 13 * * *"
+  #   # Every hour at 47 past: only record "paid" replies (no reminders)
+  #   - cron: "47 * * * *"
+  workflow_dispatch: # adds a "Run workflow" button for testing (sends reminders too)
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python bot.py
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+          DISCORD_USER_ID: ${{ secrets.DISCORD_USER_ID }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          SEND_REMINDERS: ${{ github.event.schedule == '47 * * * *' && '0' || '1' }}
