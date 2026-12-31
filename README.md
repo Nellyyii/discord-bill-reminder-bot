@@ -38,11 +38,15 @@ One fix I worked through: on December 31, the bot looked up bills due January 1 
 
 ## Run your own copy
 
-**1. Set up the spreadsheet.** Name a tab `Budget` plus the year, such as `Budget 2027`. The bot looks for:
+**1. Set up the spreadsheet.** Start with [budget-template.csv](budget-template.csv), which has made-up bills:
 
-- A header row with `Monthly Bills`, `Due Day`, and `Amount`, in that order
-- One bill per row below it, with the due day as a number from 1 to 31
-- Payday dates across row 1, starting in column F, such as `Jan 8, 2027`
+1. Download the file, then create a blank spreadsheet in Google Sheets.
+2. Choose File > Import > Upload, and pick the file. Keep the option to convert text to numbers and dates turned on.
+3. Rename the tab at the bottom to `Budget` plus the year, such as `Budget 2027`.
+4. Replace the example bills with your own. `Due Day` is just the day of the month, from 1 to 31.
+5. Replace the dates across row 1 with your own paydays. The template is based on biweekly paychecks (every two weeks), but any payday dates work. Keep them in row 1, starting in column F.
+
+Keep the `Monthly Bills`, `Due Day`, and `Amount` headings as they are, and don't leave blank rows between bills. The bot looks for those headings and stops at the first blank row.
 
 **2. Create the accounts.** You need a Discord bot that shares a server with you, and a Google service account. Share the spreadsheet with the service account's email address as an editor.
 
