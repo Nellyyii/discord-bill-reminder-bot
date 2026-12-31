@@ -8,7 +8,7 @@ I designed this for my own monthly bills and run it from a private repository. T
 
 These bills are made up.
 
-> **Bot:** Internet ($60.00) is due today
+> **Bot:** Internet ($60.00) is due today\
 > Phone ($45.00) is due tomorrow
 >
 > **Me:** paid internet
