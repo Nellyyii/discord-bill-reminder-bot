@@ -1,4 +1,6 @@
-# Discord Bill Reminder Bot
+# Paid That
+
+**A Discord bill reminder bot**
 
 A Python bot that helps you pay your bills on time and keep track of what you've paid. It reads your budget from Google Sheets and sends you a Discord message the day before and the day each bill is due.
 
