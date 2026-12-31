@@ -29,9 +29,10 @@ PAID_DEFAULTS = {"Example Car Loan": 200}
 
 FIRST_PAYCHECK_COLUMN = 6  # column F
 DAYS_TO_LOOK_BACK = 14  # ignore "paid" messages older than this
-
+GRACE_DAYS = 5  # a payday this many days after a due date still counts for that bill
 
 # ---------- Reading the sheet ----------
+
 
 def open_sheet():
     google_creds = os.environ.get("GOOGLE_CREDENTIALS")
@@ -122,7 +123,52 @@ def paydays(tab):
     return result
 
 
+def get_previous_due_date(due_date, due_day):
+    """The date this bill was due one month earlier."""
+    first_of_month = due_date.replace(day=1)
+    end_of_last_month = first_of_month - timedelta(days=1)
+    return end_of_last_month.replace(day=min(due_day, end_of_last_month.day))
+
+
+def get_reminded_due_date(paid_on, due_day):
+    """The due date a reply is about: the most recent one, up to the day after the reply."""
+    latest_date = paid_on + timedelta(days=1)
+    days_in_month = calendar.monthrange(latest_date.year, latest_date.month)[1]
+    due_date = latest_date.replace(day=min(due_day, days_in_month))
+    if due_date > latest_date:
+        due_date = get_previous_due_date(due_date, due_day)
+    return due_date
+
+
+def get_amount_paid(bill_row, payday_columns, previous_due_date, due_date):
+    """Add up one bill's payments after its previous due date, up to this one."""
+    total_paid = 0
+    grace = timedelta(days=GRACE_DAYS)
+    for payday, column_number in payday_columns:
+        if previous_due_date + grace < payday <= due_date + grace:
+            payment = parse_money(bill_row[column_number - 1])
+            if payment is not None:
+                total_paid += payment
+    return round(total_paid, 2)
+
+
+def get_total_paid(sheet, bill_name, due_day, due_date):
+    """Add up everything paid toward one due date, checking the budget tabs around it."""
+    previous_due_date = get_previous_due_date(due_date, due_day)
+    total_paid = 0
+    for year in (due_date.year - 1, due_date.year, due_date.year + 1):
+        budget_tab = read_tab(sheet, year)
+        if budget_tab is None:
+            continue
+        _, values, _, payday_columns = budget_tab
+        for row_number, name, _, _ in bill_rows(values):
+            if name == bill_name:
+                total_paid += get_amount_paid(values[row_number - 1], payday_columns, previous_due_date, due_date)
+    return total_paid
+
+
 # ---------- Reminders ----------
+
 
 def describe(name, amount):
     if amount is None:
@@ -130,6 +176,23 @@ def describe(name, amount):
     if amount == "check":
         return name + " (check statement)"
     return f"{name} (${amount:,.2f})"
+
+
+def is_paid(total_paid, amount):
+    """True if enough has been paid. With no amount in the sheet, any payment counts."""
+    if total_paid == 0:
+        return False
+    if amount is None or amount == "check":
+        return True
+    return total_paid >= amount
+
+
+def get_bill_message(sheet, bill_name, due_day, amount, due_date, when):
+    """One line of the reminder: either already paid, or due today or tomorrow."""
+    total_paid = get_total_paid(sheet, bill_name, due_day, due_date)
+    if is_paid(total_paid, amount):
+        return f"Already paid: {bill_name} (${total_paid:,.2f})"
+    return describe(bill_name, amount) + " is due " + when
 
 
 def get_reminders():
@@ -140,15 +203,16 @@ def get_reminders():
     bills, note = load_bills(today.year)
     tomorrow_bills, tomorrow_note = load_bills(tomorrow.year)
 
+    sheet = open_sheet()
     messages = []
     for name, (day, amount) in bills.items():
         due = min(day, last_day)
         if today.day == due:
-            messages.append(describe(name, amount) + " is due today")
+            messages.append(get_bill_message(sheet, name, day, amount, today, "today"))
     for name, (day, amount) in tomorrow_bills.items():
         due = min(day, last_day)
         if tomorrow.day == due:
-            messages.append(describe(name, amount) + " is due tomorrow")
+            messages.append(get_bill_message(sheet, name, day, amount, tomorrow, "tomorrow"))
     if tomorrow_note:
         messages.append(tomorrow_note)
     return messages
@@ -156,12 +220,15 @@ def get_reminders():
 
 # ---------- Recording "paid" replies ----------
 
+
 def words(text):
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
 def parse_paid_line(line):
     """'paid phone 120.50' -> ('phone', 120.5). 'paid internet' -> ('internet', None). Otherwise None."""
+    if words(line) == ["paid"]:
+        return "", None
     match = re.match(r"\s*paid\s+(.+?)\s*(?:\$\s*)?(\d[\d,]*(?:\.\d{1,2})?)?\s*$", line, re.IGNORECASE)
     if not match:
         return None
@@ -176,6 +243,81 @@ def find_bill(rows, query):
     if exact:
         return exact
     return [r for r in rows if all(any(w.startswith(q) for w in words(r[1])) for q in query_words)]
+
+
+def get_reminder_bills(message_text):
+    """Get the bill names out of one of the bot's reminder messages."""
+    bill_names = []
+    for line in message_text.splitlines():
+        if " is due " in line:
+            bill_name = line.split(" is due ")[0]
+            bill_name = bill_name.split(" ($")[0]
+            bill_name = bill_name.split(" (check statement)")[0]
+            bill_names.append(bill_name)
+    return bill_names
+
+
+def get_recorded_bills(message_text):
+    """Get the bill names out of the bot's "Recorded" messages."""
+    bill_names = []
+    for line in message_text.splitlines():
+        if line.startswith("Recorded: "):
+            bill_name = line.split("Recorded: ")[1]
+            bill_name = bill_name.split(" $")[0]
+            bill_names.append(bill_name)
+    return bill_names
+
+
+def get_unpaid_bills(bot_messages):
+    """Bills from the latest reminder that haven't been recorded yet. Messages go oldest to newest."""
+    latest_reminder_bills = []
+    recorded_bills = []
+    for message_text in bot_messages:
+        recorded_bills += get_recorded_bills(message_text)
+        if get_reminder_bills(message_text):
+            latest_reminder_bills = get_reminder_bills(message_text)
+
+    unpaid_bills = []
+    for bill_name in latest_reminder_bills:
+        if bill_name not in recorded_bills:
+            unpaid_bills.append(bill_name)
+    return unpaid_bills
+
+
+def remove_paid_bills(sheet, bill_names, paid_on):
+    """Keep only the bills the sheet doesn't already show as paid."""
+    tomorrow = paid_on + timedelta(days=1)
+    budget_tab = read_tab(sheet, tomorrow.year) or read_tab(sheet, tomorrow.year - 1)
+    if budget_tab is None:
+        return bill_names
+
+    paid_bills = []
+    for _, name, due_day, amount_text in bill_rows(budget_tab[1]):
+        if name in bill_names:
+            amount = parse_money(amount_text or "")
+            due_date = get_reminded_due_date(paid_on, due_day)
+            total_paid = get_total_paid(sheet, name, due_day, due_date)
+            if is_paid(total_paid, amount):
+                paid_bills.append(name)
+    return [name for name in bill_names if name not in paid_bills]
+
+
+def get_bills_to_pay(typed_bill, unpaid_bills):
+    """Turn what you typed into a list of bills. "all" and "both" mean the unpaid ones."""
+    typed_words = words(typed_bill)
+    if typed_words == ["all"]:
+        return unpaid_bills
+    if typed_words == ["both"] and len(unpaid_bills) == 2:
+        return unpaid_bills
+    if typed_words == [] or typed_words == ["both"]:
+        return []
+    return [typed_bill]
+
+
+def get_paid_question(unpaid_bills):
+    """Build the question the bot asks when it isn't sure which bills you paid."""
+    bill_list = " and ".join(unpaid_bills)
+    return "Should I record " + bill_list + ' as paid on your sheet? Reply "paid all", or name one, like: paid internet'
 
 
 _tab_cache = {}  # Google limits reads per minute, so read each tab only once per run
@@ -251,6 +393,8 @@ def record_payment(sheet, paid_on, query, amount):
         while len(row_formulas) < column:
             row_formulas.append("")
         row_formulas[column - 1] = new_value
+        already_there = parse_money(values[row_number - 1][column - 1]) or 0
+        values[row_number - 1][column - 1] = str(already_there + amount)
     note = " (added to the payment already there)" if existing not in (None, "") else ""
     return True, f"{name} ${amount:,.2f} on the {payday:%b %-d} paycheck{note}"
 
@@ -259,9 +403,11 @@ async def process_paid_messages(channel):
     """Look at your recent DMs to the bot and record any 'paid' lines it hasn't handled yet."""
     sheet = None
     replies = []
+    bot_messages = []
     cutoff = datetime.now(MY_TIMEZONE) - timedelta(days=DAYS_TO_LOOK_BACK)
-    async for message in channel.history(limit=50, after=cutoff):
+    async for message in channel.history(limit=200, after=cutoff):
         if message.author.id != MY_ID:
+            bot_messages.append(message.content)
             continue
         if any(reaction.me for reaction in message.reactions):
             continue  # already handled (the bot reacted to it)
@@ -273,9 +419,24 @@ async def process_paid_messages(channel):
         paid_on = message.created_at.astimezone(MY_TIMEZONE).date()
         all_ok = True
         for query, amount in lines:
-            ok, text = record_payment(sheet, paid_on, query, amount)
-            all_ok = all_ok and ok
-            replies.append(("Recorded: " if ok else "Couldn't record: ") + text)
+            unpaid_bills = get_unpaid_bills(bot_messages + replies)
+            unpaid_bills = remove_paid_bills(sheet, unpaid_bills, paid_on)
+            bills_to_pay = get_bills_to_pay(query, unpaid_bills)
+            if amount is not None and len(bills_to_pay) > 1:
+                all_ok = False
+                replies.append("Couldn't record: one amount can't cover several bills. Pay them one at a time, like: paid internet 60")
+                continue
+            if not bills_to_pay:
+                all_ok = False
+                if unpaid_bills:
+                    replies.append(get_paid_question(unpaid_bills))
+                else:
+                    replies.append("Couldn't record: there are no unpaid bills to record at this time")
+                continue
+            for bill_name in bills_to_pay:
+                ok, text = record_payment(sheet, paid_on, bill_name, amount)
+                all_ok = all_ok and ok
+                replies.append(("Recorded: " if ok else "Couldn't record: ") + text)
         if DRY_RUN:
             print("Dry run, would react", "✅" if all_ok else "❓", "to:", message.content)
         else:
@@ -303,7 +464,7 @@ async def on_ready():
                 parts.append("")
             parts += reminders
             parts.append("")
-            parts.append("When you pay one, reply like: paid phone  (or paid phone 120 for a different amount)")
+            parts.append("When you pay, reply: paid all, or name one, like: paid phone  (or paid phone 120 for a different amount)")
 
     if not parts:
         print("Nothing to send")

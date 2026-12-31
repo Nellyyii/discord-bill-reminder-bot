@@ -18,7 +18,10 @@ These bills are made up.
 ## What it does
 
 - Sends reminders for bills due today and tomorrow
+- Checks the spreadsheet first, and shows bills you've already paid as "Already paid"
 - Records payments under the paycheck they came from
+- Records several bills at once with `paid all` or `paid both`, skipping any already paid
+- Asks which bills you mean if you just reply `paid`
 - Accepts part of a bill's name, and asks for more if it matches several bills
 - Moves bills due on the 29th, 30th, or 31st to the last day of shorter months
 - Switches to the new year's budget tab for bills due January 1
